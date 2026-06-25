@@ -31,6 +31,17 @@ func FindGitRoot() (string, error) {
 	cmd = exec.Command("git", "rev-parse", "--show-toplevel")
 	output, err = cmd.CombinedOutput()
 	if err != nil {
+		// Bare repos have no work tree, so --show-toplevel fails. Fall back to
+		// using the git dir itself as the root.
+		bareCmd := exec.Command("git", "rev-parse", "--is-bare-repository")
+		bareOut, bareErr := bareCmd.CombinedOutput()
+		if bareErr == nil && strings.TrimSpace(string(bareOut)) == "true" {
+			absGitDir, absErr := filepath.Abs(gitDir)
+			if absErr != nil {
+				return "", absErr
+			}
+			return absGitDir, nil
+		}
 		return "", fmt.Errorf("not a git repository (or any of the parent directories): %w", err)
 	}
 
